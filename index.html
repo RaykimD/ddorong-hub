@@ -479,7 +479,31 @@
         </div>
     </div>
 
-    <!-- Firebase Realtime Database 실시간 동기화 모듈 -->
+    <!-- 1. 일반 스크립트로 큐(대기열) 먼저 생성 (bingo.js 등이 즉시 등록 가능하도록) -->
+    <script>
+        window.__cloudSyncQueue = [];
+        window.__cloudSaveQueue = [];
+        window.isRemoteSyncing = false;
+
+        window.registerCloudSync = function (key, applyFn) {
+            if (typeof window.__attachFirebaseSync === 'function') {
+                window.__attachFirebaseSync(key, applyFn);
+            } else {
+                window.__cloudSyncQueue.push({ key, applyFn });
+            }
+        };
+
+        window.saveCloudState = function (key, payload) {
+            if (window.isRemoteSyncing) return;
+            if (typeof window.__pushFirebaseState === 'function') {
+                window.__pushFirebaseState(key, payload);
+            } else {
+                window.__cloudSaveQueue.push({ key, payload });
+            }
+        };
+    </script>
+
+    <!-- 2. Firebase Realtime Database 모듈 (로드 즉시 대기열 모두 연결) -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
         import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
@@ -498,12 +522,7 @@
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
 
-        window.isRemoteSyncing = false;
-        const remoteApplyHandlers = {};
-
-        /* 모든 탭(시참 명단 + 빙고 4종)의 실시간 수신기 등록 */
-        window.registerCloudSync = function (key, applyFn) {
-            remoteApplyHandlers[key] = applyFn;
+        window.__attachFirebaseSync = function (key, applyFn) {
             const dataRef = ref(db, `ttorong_hub/${key}`);
             onValue(dataRef, (snapshot) => {
                 if (!snapshot.exists()) return;
@@ -513,18 +532,28 @@
                 } finally {
                     window.isRemoteSyncing = false;
                 }
+            }, (err) => {
+                console.error(`[${key}] 실시간 수신 오류:`, err);
             });
         };
 
-        /* 클라우드로 상태 전송 (수신 중 루프 방지) */
-        window.saveCloudState = function (key, payload) {
-            if (window.isRemoteSyncing) return;
+        window.__pushFirebaseState = function (key, payload) {
             set(ref(db, `ttorong_hub/${key}`), payload).catch((err) => {
                 console.error(`[${key}] 클라우드 저장 실패:`, err);
             });
         };
 
-        /* 연결 상태 표시등 업데이트 */
+        // 대기열에 쌓여 있던 빙고 4종 수신기 일괄 연결
+        while (window.__cloudSyncQueue.length > 0) {
+            const item = window.__cloudSyncQueue.shift();
+            window.__attachFirebaseSync(item.key, item.applyFn);
+        }
+        while (window.__cloudSaveQueue.length > 0) {
+            const item = window.__cloudSaveQueue.shift();
+            window.__pushFirebaseState(item.key, item.payload);
+        }
+
+        // 연결 상태 표시등 업데이트
         onValue(ref(db, ".info/connected"), (snap) => {
             const dot = document.getElementById('sync-dot');
             const label = document.getElementById('sync-label');
@@ -538,7 +567,7 @@
             }
         });
 
-        /* 시참 명단 실시간 동기화 */
+        // 시참 명단 실시간 동기화
         window.registerCloudSync('squad_viewers', (remoteList) => {
             window.state.viewers = Array.isArray(remoteList) ? remoteList : [];
             if (typeof window.renderAll === 'function') window.renderAll();
@@ -550,13 +579,12 @@
         };
     </script>
 
-    <!-- 기능별 분리 스크립트 -->
-    <script src="squad.js?v=14"></script>
-    <script src="bingo/bingo.js?v=14"></script>
-    <script src="bingo/reset-bingo.js?v=14"></script>
-    <script src="bingo/bomb-bingo.js?v=14"></script>
-    <script src="bingo/wall-kill.js?v=14"></script>
-
+    <!-- 3. 기능별 분리 스크립트 (캐시 갱신 v=15) -->
+    <script src="squad.js?v=15"></script>
+    <script src="bingo/bingo.js?v=15"></script>
+    <script src="bingo/reset-bingo.js?v=15"></script>
+    <script src="bingo/bomb-bingo.js?v=15"></script>
+    <script src="bingo/wall-kill.js?v=15"></script>
 </body>
 
 </html>
