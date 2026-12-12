@@ -5,14 +5,13 @@ let bingoState = {
     cols: 5,
     isPlaying: false,
     tileColor: '#ffe4ec',
-    imageDataUrl: null,
+    imageDataUrl: '',
     imageName: '',
     cells: []
 };
 
 let bingoClearResetTimer = null;
 
-/* 칸 크기와 글자 길이에 따라 자동으로 글씨 크기 계산 */
 function calcDynamicBingoFontSize(text, rows, cols) {
     const len = String(text || '').trim().length;
     const maxDim = Math.max(rows || 5, cols || 5);
@@ -53,12 +52,23 @@ function initBingo() {
 
     if (typeof window.registerCloudSync === 'function') {
         window.registerCloudSync('mission_bingo', (remote) => {
-            bingoState = { ...bingoState, ...remote };
-            if (!Array.isArray(bingoState.cells)) {
-                bingoState.cells = createDefaultBingoCells25();
-            }
+            const wasAllFlipped = Array.isArray(bingoState.cells) && bingoState.cells.length > 0 && bingoState.cells.every(c => c.flipped);
+            bingoState = {
+                ...bingoState,
+                ...remote,
+                isPlaying: Boolean(remote.isPlaying),
+                imageDataUrl: remote.imageDataUrl || '',
+                imageName: remote.imageName || '',
+                cells: Array.isArray(remote.cells) ? remote.cells : createDefaultBingoCells25()
+            };
+            const isNowAllFlipped = bingoState.cells.length > 0 && bingoState.cells.every(c => c.flipped);
+
             populateBingoSizeSelects();
             renderBingo();
+
+            if (!wasAllFlipped && isNowAllFlipped) {
+                triggerBingoClearCelebration();
+            }
         });
     }
 
@@ -87,13 +97,16 @@ function saveBingoState() {
         localStorage.setItem(BINGO_STORAGE_KEY, JSON.stringify(bingoState));
     } catch (e) {
         try {
-            const lightState = { ...bingoState, imageDataUrl: null };
+            const lightState = { ...bingoState, imageDataUrl: '' };
             localStorage.setItem(BINGO_STORAGE_KEY, JSON.stringify(lightState));
         } catch (err) {}
     }
 
     if (typeof window.saveCloudState === 'function') {
-        window.saveCloudState('mission_bingo', bingoState);
+        window.saveCloudState('mission_bingo', {
+            ...bingoState,
+            imageDataUrl: bingoState.imageDataUrl || ''
+        });
     }
 }
 
@@ -151,6 +164,31 @@ function fillBingoSequentialNumbers() {
         text: String(idx + 1),
         flipped: false
     }));
+
+    saveBingoState();
+    renderBingo();
+}
+
+function fillBingoSequentialLetters() {
+    if (!window.state.isAdmin) return;
+    const total = bingoState.rows * bingoState.cols;
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+    const alphabets25 = [
+        'A', 'B', 'C', 'D', 'E',
+        'F', 'G', 'H', 'I', 'J',
+        'K', 'L', 'M', 'N', 'O',
+        'P', 'Q', 'R', 'S', 'T',
+        'U/V', 'W', 'X', 'Y', 'Z'
+    ];
+
+    if (total === 25) {
+        bingoState.cells = alphabets25.map(ch => ({ text: ch, flipped: false }));
+    } else {
+        bingoState.cells = Array.from({ length: total }, (_, idx) => ({
+            text: alphabet[idx % alphabet.length],
+            flipped: false
+        }));
+    }
 
     saveBingoState();
     renderBingo();
@@ -224,7 +262,6 @@ function toggleBingoPlayMode() {
     renderBingo();
 }
 
-/* 5x5 + 숫자 1~25 기본 상태로 되돌리는 공통 함수 */
 function applyDefaultBingo5x5() {
     if (bingoClearResetTimer) {
         clearTimeout(bingoClearResetTimer);
@@ -233,7 +270,7 @@ function applyDefaultBingo5x5() {
     bingoState.rows = 5;
     bingoState.cols = 5;
     bingoState.isPlaying = false;
-    bingoState.imageDataUrl = null;
+    bingoState.imageDataUrl = '';
     bingoState.imageName = '';
     bingoState.cells = createDefaultBingoCells25();
     populateBingoSizeSelects();
@@ -289,14 +326,16 @@ function triggerBingoClearCelebration() {
         setTimeout(() => piece.remove(), (duration + delay) * 1000 + 100);
     }
 
-    if (bingoClearResetTimer) clearTimeout(bingoClearResetTimer);
-    bingoClearResetTimer = setTimeout(() => {
-        applyDefaultBingo5x5();
-    }, 4000);
+    if (window.state.isAdmin) {
+        if (bingoClearResetTimer) clearTimeout(bingoClearResetTimer);
+        bingoClearResetTimer = setTimeout(() => {
+            applyDefaultBingo5x5();
+        }, 4000);
+    }
 }
 
 function handleBingoCellClick(idx) {
-    if (window.state.isAdmin && !bingoState.isPlaying) return;
+    if (!bingoState.isPlaying) return;
 
     const wasAllFlipped = bingoState.cells.every(c => c.flipped);
     bingoState.cells[idx].flipped = !bingoState.cells[idx].flipped;
@@ -319,6 +358,7 @@ function renderBingo() {
     const bgImg = document.getElementById('bingo-bg-image');
     if (!grid || !board || !bgImg) return;
 
+    const isAdmin = window.state.isAdmin;
     const total = bingoState.rows * bingoState.cols;
     const flippedCount = bingoState.cells.filter(c => c.flipped).length;
     const remainCount = total - flippedCount;
@@ -379,7 +419,7 @@ function renderBingo() {
     grid.style.gridTemplateRows = `repeat(${bingoState.rows}, 1fr)`;
     grid.classList.toggle('all-cleared', flippedCount === total && total > 0 && Boolean(bingoState.imageDataUrl));
 
-    const canEdit = !bingoState.isPlaying && window.state.isAdmin;
+    const canEdit = !bingoState.isPlaying && isAdmin;
 
     grid.innerHTML = bingoState.cells.map((cell, idx) => {
         const dynamicFont = calcDynamicBingoFontSize(cell.text, bingoState.rows, bingoState.cols);
@@ -403,6 +443,22 @@ function renderBingo() {
             </div>
         `;
     }).join('');
+
+    /* 비로그인 시청자 화면: 빙고 시작 전 대기 안내 오버레이 */
+    const oldWait = board.querySelector('.bingo-wait-overlay');
+    if (oldWait) oldWait.remove();
+
+    if (!isAdmin && !bingoState.isPlaying) {
+        const waitOverlay = document.createElement('div');
+        waitOverlay.className = 'bingo-wait-overlay';
+        waitOverlay.style.cssText = 'position:absolute; inset:0; z-index:20; background:rgba(15,23,42,0.68); backdrop-filter:blur(5px); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; border-radius:inherit; color:#ffffff; text-align:center; padding:20px;';
+        waitOverlay.innerHTML = `
+            <div style="font-size:2rem;">⏳</div>
+            <div style="font-size:1.15rem; font-weight:900;">빙고가 시작 대기 중입니다.</div>
+            <div style="font-size:0.82rem; opacity:0.85;">관리자가 세팅을 완료하고 빙고를 시작하면 자동으로 열립니다.</div>
+        `;
+        board.appendChild(waitOverlay);
+    }
 }
 
 initBingo();

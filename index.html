@@ -7,19 +7,17 @@
     <title>또롱쓰 시참 관리 & 미션 시트지 사이트</title>
     <link rel="preconnect" href="https://cdn.jsdelivr.net">
     <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=7">
+    <link rel="stylesheet" href="style.css?v=8">
 </head>
 
 <body>
     <!-- ================= [0] 5초 로딩 인트로 화면 ================= -->
     <div id="intro-overlay" class="intro-overlay">
         <div class="intro-stage">
-            <!-- 좌측 캐릭터 -->
             <div class="intro-char-wrap char-left">
                 <img src="assets/char1.png" alt="또롱쓰 캐릭터 1" class="intro-char-img" style="opacity: 0; transition: opacity 0.25s ease;" onerror="this.style.display='none'">
             </div>
 
-            <!-- 중앙 타이틀 및 5초 로딩 바 -->
             <div class="intro-center">
                 <div class="intro-badge">DDORONGS CONTENT HUB</div>
                 <h1 class="intro-title">
@@ -36,7 +34,6 @@
                 </div>
             </div>
 
-            <!-- 우측 캐릭터 -->
             <div class="intro-char-wrap char-right">
                 <img src="assets/char2.png" alt="또롱쓰 캐릭터 2" class="intro-char-img" style="opacity: 0; transition: opacity 0.25s ease;" onerror="this.style.display='none'">
             </div>
@@ -60,7 +57,6 @@
                     </div>
                 </div>
 
-                <!-- 메인 탭 전환 -->
                 <nav class="main-tabs topbar-hide-obs">
                     <button class="tab-btn active" id="tab-btn-home" onclick="switchMainTab('home')">🏠 홈 메뉴</button>
                     <button class="tab-btn" id="tab-btn-squad" onclick="switchMainTab('squad')">⏱ 시참 관리</button>
@@ -170,7 +166,6 @@
 
     <!-- ================= [탭 2] 미션 시트지 화면 ================= -->
     <main class="mission-workspace" id="view-mission" style="display: none;">
-        <!-- [미션 선택 로비] 4개 박스형 버튼 카드 -->
         <section id="mission-hub-selector" class="panel mission-hub-panel">
             <div style="margin-bottom: 18px;">
                 <span class="bingo-badge">MISSION SHEETS</span>
@@ -211,7 +206,6 @@
             </div>
         </section>
 
-        <!-- [미션 시트 활성 뷰] 상단 뒤로가기 + 빠른 전환 바 -->
         <div id="mission-active-wrapper" style="display: none; flex-direction: column; gap: 16px;">
             <div class="mission-subnav topbar-hide-obs">
                 <button class="btn btn-sm" onclick="backToMissionHub()" style="font-weight: 800;">
@@ -251,7 +245,8 @@
                             <div class="btn-group">
                                 <button class="btn btn-sm" onclick="fillBingoRandomNumbers()">🎲 숫자 랜덤 (1~100)</button>
                                 <button class="btn btn-sm" onclick="fillBingoSequentialNumbers()">🔢 숫자 순서대로 (1~)</button>
-                                <button class="btn btn-sm" onclick="fillBingoRandomLetters()">🔤 알파벳 랜덤 (A~Z)</button>
+                                <button class="btn btn-sm" onclick="fillBingoSequentialLetters()">🔤 알파벳 순서대로 (A~Z)</button>
+                                <button class="btn btn-sm" onclick="fillBingoRandomLetters()">🔀 알파벳 랜덤 (A~Z)</button>
                                 <button class="btn btn-sm" onclick="clearBingoTexts()">✏️ 커스텀 초기화</button>
                             </div>
                         </div>
@@ -294,7 +289,7 @@
                 <section class="panel bingo-stage">
                     <div class="bingo-progress-header">
                         <div class="bingo-progress-info">
-                            <span class="bingo-counts" id="bingo-count-text">뒤집힌 칸 0 / 16 (남은 칸 16)</span>
+                            <span class="bingo-counts" id="bingo-count-text">뒤집힌 칸 0 / 25 (남은 칸 25)</span>
                         </div>
                         <span class="bingo-percent" id="bingo-percent-text">0%</span>
                     </div>
@@ -303,7 +298,7 @@
                     </div>
 
                     <div class="bingo-board-wrapper">
-                        <div class="bingo-board" id="bingo-board">
+                        <div class="bingo-board" id="bingo-board" style="position: relative;">
                             <img id="bingo-bg-image" class="bingo-bg-image" alt="" style="display: none;">
                             <div class="bingo-grid" id="bingo-grid"></div>
                         </div>
@@ -479,11 +474,12 @@
         </div>
     </div>
 
-    <!-- 1. 일반 스크립트로 큐(대기열) 먼저 생성 (bingo.js 등이 즉시 등록 가능하도록) -->
+    <!-- 1. 일반 스크립트로 큐(대기열) 먼저 생성 + 에코 루프 방지 플래그 -->
     <script>
         window.__cloudSyncQueue = [];
         window.__cloudSaveQueue = [];
         window.isRemoteSyncing = false;
+        window.__lastLocalSaveTs = {};
 
         window.registerCloudSync = function (key, applyFn) {
             if (typeof window.__attachFirebaseSync === 'function') {
@@ -495,6 +491,7 @@
 
         window.saveCloudState = function (key, payload) {
             if (window.isRemoteSyncing) return;
+            window.__lastLocalSaveTs[key] = Date.now();
             if (typeof window.__pushFirebaseState === 'function') {
                 window.__pushFirebaseState(key, payload);
             } else {
@@ -503,7 +500,7 @@
         };
     </script>
 
-    <!-- 2. Firebase Realtime Database 모듈 (로드 즉시 대기열 모두 연결) -->
+    <!-- 2. Firebase Realtime Database 모듈 -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
         import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
@@ -526,6 +523,10 @@
             const dataRef = ref(db, `ttorong_hub/${key}`);
             onValue(dataRef, (snapshot) => {
                 if (!snapshot.exists()) return;
+                // 방금 내가 로컬에서 저장한 직후(450ms 이내) 돌아오는 자기 자신 에코는 무시 (입력 커서 유지)
+                const lastSave = window.__lastLocalSaveTs[key] || 0;
+                if (Date.now() - lastSave < 450) return;
+
                 window.isRemoteSyncing = true;
                 try {
                     applyFn(snapshot.val());
@@ -543,7 +544,6 @@
             });
         };
 
-        // 대기열에 쌓여 있던 빙고 4종 수신기 일괄 연결
         while (window.__cloudSyncQueue.length > 0) {
             const item = window.__cloudSyncQueue.shift();
             window.__attachFirebaseSync(item.key, item.applyFn);
@@ -553,7 +553,6 @@
             window.__pushFirebaseState(item.key, item.payload);
         }
 
-        // 연결 상태 표시등 업데이트
         onValue(ref(db, ".info/connected"), (snap) => {
             const dot = document.getElementById('sync-dot');
             const label = document.getElementById('sync-label');
@@ -567,7 +566,6 @@
             }
         });
 
-        // 시참 명단 실시간 동기화
         window.registerCloudSync('squad_viewers', (remoteList) => {
             window.state.viewers = Array.isArray(remoteList) ? remoteList : [];
             if (typeof window.renderAll === 'function') window.renderAll();
@@ -579,12 +577,12 @@
         };
     </script>
 
-    <!-- 3. 기능별 분리 스크립트 (캐시 갱신 v=15) -->
-    <script src="squad.js?v=15"></script>
-    <script src="bingo/bingo.js?v=15"></script>
-    <script src="bingo/reset-bingo.js?v=15"></script>
-    <script src="bingo/bomb-bingo.js?v=15"></script>
-    <script src="bingo/wall-kill.js?v=15"></script>
+    <!-- 3. 기능별 분리 스크립트 (캐시 갱신 v=16) -->
+    <script src="squad.js?v=16"></script>
+    <script src="bingo/bingo.js?v=16"></script>
+    <script src="bingo/reset-bingo.js?v=16"></script>
+    <script src="bingo/bomb-bingo.js?v=16"></script>
+    <script src="bingo/wall-kill.js?v=16"></script>
 </body>
 
 </html>

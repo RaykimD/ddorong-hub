@@ -1,10 +1,10 @@
 const BOMB_BINGO_STORAGE_KEY = 'ttorong_bomb_bingo_v2';
 
 let bombState = {
-    bombs: [],       // 설치된 폭탄 중심 번호 배열 (1~100)
-    logs: [],        // 설치/해제 로그
+    bombs: [],
+    logs: [],
     color: '#d64566',
-    clearAt: null    // 100% 클리어 후 자동 초기화 예정 시각 (timestamp)
+    clearAt: null
 };
 
 let bombAutoResetTimer = null;
@@ -21,6 +21,7 @@ function initBombBingo() {
 
     if (typeof window.registerCloudSync === 'function') {
         window.registerCloudSync('mission_bomb', (remote) => {
+            const wasCleared = getBombAffectedSet(bombState.bombs).size === 100;
             bombState = {
                 ...bombState,
                 ...remote,
@@ -28,8 +29,14 @@ function initBombBingo() {
                 logs: Array.isArray(remote.logs) ? remote.logs : [],
                 clearAt: remote.clearAt ?? null
             };
+            const isNowCleared = getBombAffectedSet(bombState.bombs).size === 100;
+
             checkBombAutoResetSchedule();
             renderBombBingo();
+
+            if (!wasCleared && isNowCleared) {
+                triggerBombClearCelebration();
+            }
         });
     }
 
@@ -44,7 +51,6 @@ function saveBombBingo() {
     }
 }
 
-/* 1분 경과 시 자동 전체 초기화 체크 */
 function checkBombAutoResetSchedule() {
     if (bombAutoResetTimer) {
         clearInterval(bombAutoResetTimer);
@@ -78,7 +84,6 @@ function executeBombSilentReset() {
     renderBombBingo();
 }
 
-/* 십자(+) 폭발 범위 계산 */
 function getBombAffectedSet(bombList) {
     const affected = new Set();
     bombList.forEach(num => {
@@ -101,7 +106,6 @@ function getBombAffectedSet(bombList) {
     return affected;
 }
 
-/* 100% 클리어 폭죽 + CLEAR 배너 연출 */
 function triggerBombClearCelebration() {
     const boardPanel = document.getElementById('bomb-board-panel');
     if (boardPanel) {

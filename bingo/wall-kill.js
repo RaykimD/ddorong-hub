@@ -14,7 +14,6 @@ const WK_MAPS = [
 
 const WK_MINI_MAPS = ['사녹', '파라모', '카라킨'];
 
-// 룰렛 조각 각도 (3점: 0~64.8°, 5점: 64.8~198°, 7점: 198~295.2°, 10점: 295.2~342°, 15점: 342~360°)
 const WK_ROULETTE_SLICES = [
     { pts: 3,  weight: 18, startDeg: 0,     endDeg: 64.8 },
     { pts: 5,  weight: 37, startDeg: 64.8,  endDeg: 198.0 },
@@ -66,6 +65,7 @@ function initWallKill() {
 
     if (typeof window.registerCloudSync === 'function') {
         window.registerCloudSync('mission_wallkill', (remote) => {
+            const prevStats = computeWallKillStats();
             const def = createDefaultWallKillState();
             wallKillState = {
                 ...def,
@@ -77,7 +77,13 @@ function initWallKill() {
                 rounds: remote.rounds || {},
                 rouletteLogs: Array.isArray(remote.rouletteLogs) ? remote.rouletteLogs : []
             };
+            const nextStats = computeWallKillStats();
+
             renderWallKill();
+
+            if (prevStats.grandTotal < prevStats.target && nextStats.grandTotal >= nextStats.target && nextStats.target > 0) {
+                triggerWallKillClearCelebration();
+            }
         });
     }
 
@@ -91,7 +97,6 @@ function saveWallKill() {
     }
 }
 
-/* 룰렛 1회 추첨 */
 function spinSingleWkRoulette() {
     const rand = Math.random() * 100;
     let acc = 0;
@@ -102,7 +107,6 @@ function spinSingleWkRoulette() {
     return WK_ROULETTE_SLICES[0];
 }
 
-/* 단일 회전 애니메이션 헬퍼 */
 function animateWheelToSlice(slice, extraTurns, durationMs) {
     const sliceCenterDeg = (slice.startDeg + slice.endDeg) / 2;
     const currentMod = ((wkWheelRotation % 360) + 360) % 360;
@@ -117,7 +121,6 @@ function animateWheelToSlice(slice, extraTurns, durationMs) {
     }
 }
 
-/* 후원 API 룰렛 실행 (1회 vs 11연속 순차 연출) */
 async function triggerWallKillRoulette(balloonCount) {
     if (!window.state.isAdmin) return alert('관리자 로그인 후 룰렛을 실행할 수 있습니다.');
     if (wkIsSpinning) return;
@@ -217,7 +220,6 @@ function clearWallKillRouletteLogs() {
     renderWallKill();
 }
 
-/* 전체 점수 및 플레이어별 통계 계산 */
 function computeWallKillStats() {
     const { dies, target, winBig, winSmall } = wallKillState.settings;
     let grandTotal = 0;
@@ -271,7 +273,6 @@ function computeWallKillStats() {
     };
 }
 
-/* 대시보드 및 라운드 합계 DOM만 부분 갱신 */
 function refreshWallKillDashboardDOM(prevTotal = null) {
     const stats = computeWallKillStats();
 
@@ -353,7 +354,6 @@ function triggerWallKillClearCelebration() {
     }
 }
 
-/* 설정 변경 핸들러 */
 function updateWkName(pIdx, value) {
     if (!window.state.isAdmin) return;
     wallKillState.settings.names[pIdx] = value;
@@ -383,7 +383,6 @@ function updateWkSettingNum(field, idxOrNull, value) {
     refreshWallKillDashboardDOM(prevTotal);
 }
 
-/* 라운드별 데이터 변경 핸들러 */
 function ensureWkRound(r) {
     if (!wallKillState.rounds[`r${r}`]) {
         wallKillState.rounds[`r${r}`] = {
@@ -523,7 +522,6 @@ function renderWallKill() {
 
     container.innerHTML = `
         <div class="wk-layout-3col">
-            <!-- [좌측] 미션 프로그레스 + 실시간 원형 룰렛판 -->
             <aside class="wk-left-col">
                 <div class="panel" id="wk-dashboard-card" style="padding: 15px; position: relative; overflow: hidden;">
                     <div style="font-size: 0.72rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.05em;">MISSION PROGRESS</div>
@@ -559,7 +557,6 @@ function renderWallKill() {
                     </div>
                 </div>
 
-                <!-- 좌측 하단 실시간 원형 룰렛판 -->
                 <div class="panel wk-wheel-card">
                     <div style="width:100%; display:flex; justify-content:space-between; align-items:center;">
                         <span style="font-size:0.78rem; font-weight:900;">🎡 목표점수 룰렛</span>
@@ -585,7 +582,6 @@ function renderWallKill() {
                 ` : ''}
             </aside>
 
-            <!-- [중앙] 설정 테이블 + 룰렛 실행 버튼 + 슬림 라운드 기록 테이블 -->
             <div class="wk-center-col">
                 <div class="wk-table-wrap">
                     <table class="wk-table">
@@ -619,13 +615,12 @@ function renderWallKill() {
                             <td style="text-align:left; padding:6px 9px; line-height:1.85; font-weight:800; font-size:0.76rem;">
                                 목표: ${isAdmin ? `<input type="number" class="wk-input" style="width:68px;" value="${target}" oninput="updateWkSettingNum('target', null, this.value)">` : `${target.toLocaleString()}`}<br>
                                 배틀: ${isAdmin ? `<input type="number" class="wk-input" style="width:46px;" value="${winBig}" oninput="updateWkSettingNum('winBig', null, this.value)">` : winBig}
-                                 미니: ${isAdmin ? `<input type="number" class="wk-input" style="width:46px;" value="${winSmall}" oninput="updateWkSettingNum('winSmall', null, this.value)">` : winSmall}
+                                 미니: ${isAdmin ? `<input type="number" class="wk-input" style="width:46px;" value="${winSmall}" oninput="updateWkSettingNum('winSmall', null, this.value)">` : winSmall}
                             </td>
                         </tr>
                     </table>
                 </div>
 
-                <!-- 후원 API 목표점수 룰렛 버튼 -->
                 ${isAdmin ? `
                     <div class="panel wk-roulette-panel topbar-hide-obs">
                         <div class="wk-roulette-header">
@@ -655,7 +650,6 @@ function renderWallKill() {
                     </div>
                 ` : ''}
 
-                <!-- 슬림해진 라운드 기록 테이블 -->
                 <div class="wk-table-wrap">
                     <table class="wk-table">
                         <colgroup>
@@ -699,7 +693,6 @@ function renderWallKill() {
                 ` : ''}
             </div>
 
-            <!-- [우측] 목표점수 룰렛 로그 (최근 5개 높이 고정 스크롤) -->
             <aside class="wk-right-col">
                 <div class="wk-log-box">
                     <div class="wk-log-header">

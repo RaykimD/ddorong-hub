@@ -84,23 +84,34 @@ function initResetBingo() {
 
     if (typeof window.registerCloudSync === 'function') {
         window.registerCloudSync('mission_reset', (remote) => {
+            const wasAllChecked = Array.isArray(resetBingoState.checked) && resetBingoState.checked.length > 0 && resetBingoState.checked.every(Boolean);
+            const nextRows = remote.rows || 5;
+            const nextCols = remote.cols || 5;
+            const rTotal = nextRows * nextCols;
+
             resetBingoState = {
                 ...resetBingoState,
                 ...remote,
-                prices: { ...resetBingoState.prices, ...(remote.prices || {}) }
+                rows: nextRows,
+                cols: nextCols,
+                isPlaying: Boolean(remote.isPlaying),
+                cellResetCount: Number(remote.cellResetCount || 0),
+                lineResetCount: Number(remote.lineResetCount || 0),
+                allResetCount: Number(remote.allResetCount || 0),
+                clearAt: remote.clearAt ?? null,
+                prices: { ...resetBingoState.prices, ...(remote.prices || {}) },
+                letters: (Array.isArray(remote.letters) && remote.letters.length === rTotal) ? remote.letters : createDefaultResetNumbers25(),
+                checked: (Array.isArray(remote.checked) && remote.checked.length === rTotal) ? remote.checked : Array(rTotal).fill(false),
+                logs: Array.isArray(remote.logs) ? remote.logs : []
             };
-            const rTotal = (resetBingoState.rows || 5) * (resetBingoState.cols || 5);
-            if (!Array.isArray(resetBingoState.letters) || resetBingoState.letters.length !== rTotal) {
-                resetBingoState.letters = createDefaultResetNumbers25();
-            }
-            if (!Array.isArray(resetBingoState.checked) || resetBingoState.checked.length !== rTotal) {
-                resetBingoState.checked = Array(rTotal).fill(false);
-            }
-            if (!Array.isArray(resetBingoState.logs)) {
-                resetBingoState.logs = [];
-            }
+            const isNowAllChecked = resetBingoState.checked.length > 0 && resetBingoState.checked.every(Boolean);
+
             checkResetBingoAutoSchedule();
             renderResetBingo();
+
+            if (!wasAllChecked && isNowAllChecked) {
+                triggerResetBingoClearCelebration();
+            }
         });
     }
 
@@ -306,7 +317,7 @@ function triggerResetBingoClearCelebration() {
 }
 
 function toggleResetBingoCell(idx) {
-    if (window.state.isAdmin && !resetBingoState.isPlaying) return;
+    if (!resetBingoState.isPlaying) return;
 
     const label = resetBingoState.letters[idx] || String(idx + 1);
     const wasChecked = resetBingoState.checked[idx];
@@ -503,6 +514,14 @@ function renderResetBingo() {
         `).join('')
         : `<div style="text-align:center; color:var(--text-muted); font-size:0.76rem; padding:24px 8px;">아직 기록된 로그가 없습니다.</div>`;
 
+    const waitOverlayHtml = (!isAdmin && !resetBingoState.isPlaying)
+        ? `<div class="bingo-wait-overlay" style="position:absolute; inset:0; z-index:20; background:rgba(15,23,42,0.68); backdrop-filter:blur(5px); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; border-radius:inherit; color:#ffffff; text-align:center; padding:20px;">
+               <div style="font-size:2rem;">⏳</div>
+               <div style="font-size:1.15rem; font-weight:900;">빙고가 시작 대기 중입니다.</div>
+               <div style="font-size:0.82rem; opacity:0.85;">관리자가 세팅을 완료하고 빙고를 시작하면 자동으로 열립니다.</div>
+           </div>`
+        : '';
+
     container.innerHTML = `
         ${isAdmin ? `
             <section class="panel bingo-controls topbar-hide-obs">
@@ -612,6 +631,7 @@ function renderResetBingo() {
                     <div class="reset-grid-dynamic" style="grid-template-columns: 68px repeat(${cols}, 1fr); grid-template-rows: 36px repeat(${rows}, 1fr);">
                         ${gridHtml}
                     </div>
+                    ${waitOverlayHtml}
                 </div>
             </section>
 
