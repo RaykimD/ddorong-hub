@@ -203,6 +203,13 @@
                     <div class="mission-card-title">벽킬딜</div>
                     <div class="mission-card-desc">라운드별 킬·딜·데스·치킨 점수 및 목표 달성률 시트</div>
                 </div>
+
+                <div class="mission-select-card" onclick="openMissionSheet('territory')">
+                    <div class="mission-card-num">05</div>
+                    <div class="mission-card-icon">🗺️</div>
+                    <div class="mission-card-title">땅따먹기</div>
+                    <div class="mission-card-desc">2~4팀 팀별 색상 점령전 · 제한 시간 내 100칸 최다 차지 우승</div>
+                </div>
             </div>
         </section>
 
@@ -222,6 +229,9 @@
                 </button>
                 <button class="subtab-btn" id="subtab-btn-wallkill" onclick="openMissionSheet('wallkill')">
                     🔫 벽킬딜
+                </button>
+                <button class="subtab-btn" id="subtab-btn-territory" onclick="openMissionSheet('territory')">
+                    🗺️ 땅따먹기
                 </button>
             </div>
 
@@ -314,6 +324,9 @@
 
             <!-- [서브 4] 벽킬딜 컨테이너 -->
             <div id="mission-panel-wallkill" class="mission-subpanel" style="display: none;"></div>
+
+            <!-- [서브 5] 땅따먹기 컨테이너 -->
+            <div id="mission-panel-territory" class="mission-subpanel" style="display: none;"></div>
         </div>
     </main>
 
@@ -523,7 +536,6 @@
             const dataRef = ref(db, `ttorong_hub/${key}`);
             onValue(dataRef, (snapshot) => {
                 if (!snapshot.exists()) return;
-                // 방금 내가 로컬에서 저장한 직후(450ms 이내) 돌아오는 자기 자신 에코는 무시 (입력 커서 유지)
                 const lastSave = window.__lastLocalSaveTs[key] || 0;
                 if (Date.now() - lastSave < 450) return;
 
@@ -577,12 +589,13 @@
         };
     </script>
 
-    <!-- 3. 기능별 분리 스크립트 (캐시 갱신 v=16) -->
-    <script src="squad.js?v=16"></script>
-    <script src="bingo/bingo.js?v=16"></script>
-    <script src="bingo/reset-bingo.js?v=16"></script>
-    <script src="bingo/bomb-bingo.js?v=16"></script>
-    <script src="bingo/wall-kill.js?v=16"></script>
+    <!-- 3. 기능별 분리 스크립트 (캐시 갱신 v=17) -->
+    <script src="squad.js?v=17"></script>
+    <script src="bingo/bingo.js?v=17"></script>
+    <script src="bingo/reset-bingo.js?v=17"></script>
+    <script src="bingo/bomb-bingo.js?v=17"></script>
+    <script src="bingo/wall-kill.js?v=17"></script>
+    <script src="bingo/territory.js?v=17"></script>
 </body>
 
 </html>

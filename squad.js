@@ -198,7 +198,7 @@ function openMissionSheet(subName) {
     if (hub) hub.style.display = 'none';
     if (activeWrap) activeWrap.style.display = 'flex';
 
-    ['bingo', 'reset', 'bomb', 'wallkill'].forEach(key => {
+    ['bingo', 'reset', 'bomb', 'wallkill', 'territory'].forEach(key => {
         const panel = document.getElementById(`mission-panel-${key}`);
         const btn = document.getElementById(`subtab-btn-${key}`);
         if (panel) panel.style.display = key === subName ? 'flex' : 'none';
@@ -209,6 +209,7 @@ function openMissionSheet(subName) {
     if (subName === 'reset' && typeof renderResetBingo === 'function') renderResetBingo();
     if (subName === 'bomb' && typeof renderBombBingo === 'function') renderBombBingo();
     if (subName === 'wallkill' && typeof renderWallKill === 'function') renderWallKill();
+    if (subName === 'territory' && typeof renderTerritory === 'function') renderTerritory();
 }
 
 /* ================= 데이터 로드 및 마이그레이션 ================= */
@@ -494,6 +495,7 @@ window.renderAll = function () {
     if (typeof renderBingo === 'function') renderBingo();
     if (typeof renderResetBingo === 'function') renderResetBingo();
     if (typeof renderBombBingo === 'function') renderBombBingo();
+    if (typeof renderTerritory === 'function') renderTerritory();
 };
 
 function renderSquad() {
