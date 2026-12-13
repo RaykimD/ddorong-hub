@@ -155,45 +155,49 @@ function handleTerritoryCellClick(idx) {
     const cellNum = idx + 1;
     const teamName = territoryState.teams[activeTeam - 1]?.name || `${activeTeam}팀`;
 
-    // 1. 치킨 방어칸(잠금) 지정/해제 모드일 때
+    // 1. 치킨 칸 지정 버튼이 켜져 있을 때
     if (isTerritoryChickenMode) {
-        if (isLocked) {
-            if (currentOwner === activeTeam) {
-                territoryState.chickenLocks[idx] = false;
-                isTerritoryChickenMode = false;
-                addTerritoryLog(activeTeam, `${teamName} — ${cellNum}번 🍗 치킨 방어 잠금 해제`);
-                saveTerritory();
-                renderTerritory();
-            } else {
-                const ownerName = territoryState.teams[currentOwner - 1]?.name || `${currentOwner}팀`;
-                alert(`${cellNum}번 칸은 이미 ${ownerName}의 🍗 치킨 방어칸으로 잠겨 있습니다!`);
-            }
+        // 이미 우리 팀 치킨 칸을 누른 경우 -> 해제
+        if (isLocked && currentOwner === activeTeam) {
+            territoryState.chickenLocks[idx] = false;
+            territoryState.cells[idx] = 0;
+            isTerritoryChickenMode = false;
+            addTerritoryLog(0, `${teamName} — ${cellNum}번 🍗 치킨 칸 해제`);
+            saveTerritory();
+            renderTerritory();
             return;
         }
 
-        // 미점령 칸이거나 우리 팀 칸일 때만 치킨 칸으로 지정 가능 (다른 팀 땅에는 불가)
-        if (currentOwner !== 0 && currentOwner !== activeTeam) {
+        // 다른 팀의 치킨 칸인 경우
+        if (isLocked && currentOwner !== activeTeam) {
             const ownerName = territoryState.teams[currentOwner - 1]?.name || `${currentOwner}팀`;
-            alert(`${cellNum}번 칸은 현재 ${ownerName} 점령 칸입니다. 빈 칸이나 우리 팀 칸만 치킨 칸으로 잠글 수 있습니다.`);
+            alert(`${cellNum}번 칸은 ${ownerName}의 🍗 치킨 칸입니다.`);
             return;
         }
 
+        // 빈 칸이거나 우리 팀 일반 칸을 치킨 칸으로 지정 (1칸 지정 후 버튼 자동 해제)
         territoryState.cells[idx] = activeTeam;
         territoryState.chickenLocks[idx] = true;
-        isTerritoryChickenMode = false; // 1회 지정 후 일반 점령 모드로 자동 복귀
-        addTerritoryLog(activeTeam, `🍗 ${teamName} — ${cellNum}번 치킨 방어칸 지정! (뺏기 불가)`);
+        isTerritoryChickenMode = false;
+        addTerritoryLog(activeTeam, `🍗 ${teamName} — ${cellNum}번 치킨 칸 지정!`);
         saveTerritory();
         renderTerritory();
         return;
     }
 
-    // 2. 일반 점령 모드에서 치킨 방어칸을 건드린 경우
+    // 2. 일반 상태일 때 치킨 칸을 클릭한 경우
     if (isLocked) {
         const ownerName = territoryState.teams[currentOwner - 1]?.name || `${currentOwner}팀`;
         if (currentOwner === activeTeam) {
-            alert(`🍗 ${cellNum}번은 ${ownerName}의 치킨 방어칸입니다.\n해제하려면 좌측의 [🍗 치킨 칸 지정] 버튼을 누른 뒤 다시 클릭해주세요.`);
+            // 우리 팀이 다시 누르면 체크 해제 (잘못 눌렀을 때 바로 취소 가능)
+            territoryState.chickenLocks[idx] = false;
+            territoryState.cells[idx] = 0;
+            addTerritoryLog(0, `${teamName} — ${cellNum}번 🍗 치킨 칸 해제`);
+            saveTerritory();
+            renderTerritory();
         } else {
-            addTerritoryLog(currentOwner, `🛡️ ${cellNum}번은 ${ownerName}의 🍗 치킨 방어칸이라 ${teamName}이(가) 뺏을 수 없습니다!`);
+            // 다른 팀은 절대 못 바꿈
+            addTerritoryLog(currentOwner, `🛡️ ${cellNum}번은 ${ownerName}의 🍗 치킨 칸이라 바꿀 수 없습니다.`);
             saveTerritory();
             renderTerritory();
         }
@@ -266,7 +270,7 @@ function resetTerritoryTimerOnly() {
 
 function resetTerritoryAll() {
     if (!window.state.isAdmin) return;
-    if (!confirm('땅따먹기 100칸 점령 현황, 치킨 방어칸, 로그, 타이머를 모두 초기화하시겠습니까?')) return;
+    if (!confirm('땅따먹기 100칸 점령 현황, 치킨 칸, 로그, 타이머를 모두 초기화하시겠습니까?')) return;
     territoryState.cells = Array(100).fill(0);
     territoryState.chickenLocks = Array(100).fill(false);
     territoryState.logs = [];
@@ -390,7 +394,6 @@ function renderTerritory() {
     const teamCount = territoryState.teamCount || 4;
     const counts = getTerritoryCounts();
     const totalClaimed = counts.slice(0, teamCount).reduce((a, b) => a + b, 0);
-    const activeTeamObj = territoryState.teams[(mySelectedTerritoryTeam || 1) - 1] || territoryState.teams[0];
     const t = territoryState.timer;
     const currentRemain = (t.isRunning && t.endAt)
         ? Math.max(0, Math.ceil((t.endAt - Date.now()) / 1000))
@@ -429,7 +432,7 @@ function renderTerritory() {
         `;
     }).join('');
 
-    // 3. 10x10 100칸 그리드 (치킨 방어칸 잠금 표시 포함)
+    // 3. 10x10 100칸 그리드
     const cellsHtml = Array.from({ length: 100 }, (_, i) => {
         const num = i + 1;
         const owner = territoryState.cells[i] || 0;
@@ -446,7 +449,7 @@ function renderTerritory() {
         }
 
         const titleText = isLocked
-            ? `🍗 ${ownerTeam.name} 치킨 방어칸 (다른 팀 변경 불가)`
+            ? `🍗 ${ownerTeam.name} 치킨 칸 (우리 팀 클릭 시 해제 가능)`
             : (ownerTeam ? `${ownerTeam.name} 점령 중` : '미점령 (클릭 시 내 팀으로 체크)');
 
         return `
@@ -518,7 +521,7 @@ function renderTerritory() {
         ` : ''}
 
         <div class="bomb-layout">
-            <!-- 좌측: 타이머 + 내 팀 선택 체크판 + 치킨 방어칸 지정 + 로그 -->
+            <!-- 좌측: 타이머 + 내 팀 선택 체크판 + 치킨 칸 지정 + 로그 -->
             <aside class="panel bomb-sidebar">
                 <div class="bomb-score-box">
                     <div class="bomb-score-label">TIME REMAINING (남은 시간)</div>
@@ -535,18 +538,17 @@ function renderTerritory() {
                     ${teamCheckCardsHtml}
                 </div>
 
-                <!-- 치킨 방어칸 지정 버튼 -->
+                <!-- 치킨 칸 지정 버튼 -->
                 <div style="margin-bottom:12px;">
                     <button type="button"
                             onclick="toggleTerritoryChickenMode()"
-                            style="width:100%; padding:10px 12px; border-radius:10px; font-weight:900; font-size:0.84rem; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; transition:all 0.15s ease; border:2px solid ${isTerritoryChickenMode ? '#b45309' : 'var(--border-strong)'}; background:${isTerritoryChickenMode ? 'linear-gradient(135deg, #fef08a, #f59e0b)' : 'var(--bg-subtle)'}; color:${isTerritoryChickenMode ? '#111827' : 'var(--text-primary)'}; box-shadow:${isTerritoryChickenMode ? '0 4px 12px rgba(245,158,11,0.35)' : 'none'};">
+                            style="width:100%; padding:10px 12px; border-radius:10px; font-weight:900; font-size:0.86rem; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap; transition:all 0.15s ease; border:2px solid ${isTerritoryChickenMode ? '#b45309' : 'var(--border-strong)'}; background:${isTerritoryChickenMode ? 'linear-gradient(135deg, #fef08a, #f59e0b)' : 'var(--bg-subtle)'}; color:${isTerritoryChickenMode ? '#111827' : 'var(--text-primary)'}; box-shadow:${isTerritoryChickenMode ? '0 4px 12px rgba(245,158,11,0.35)' : 'none'};">
                         <span>🍗</span>
-                        <span>${isTerritoryChickenMode ? `[${escapeHtml(activeTeamObj.name)}] 치킨 칸할 번호 클릭! (취소)` : '치킨 먹음! 방어칸 1개 지정'}</span>
+                        <span>${isTerritoryChickenMode ? '치킨 칸 선택 중 (클릭 시 취소)' : '치킨 칸 지정'}</span>
                     </button>
-                    <div style="font-size:0.72rem; color:var(--text-muted); margin-top:5px; line-height:1.35;">
-                        ${isTerritoryChickenMode
-                            ? '👉 빈 칸이나 우리 팀 칸을 1개 누르면 🍗 잠금 처리되어 다른 팀이 절대 뺏을 수 없습니다.'
-                            : '치킨 달성 시 버튼을 누르고 원하는 칸을 선택하면 다른 팀이 못 바꾸는 잠금 칸이 됩니다.'}
+                    <div style="font-size:0.74rem; color:var(--text-muted); margin-top:6px; line-height:1.45;">
+                        치킨 칸은 다른 팀이 뺏을 수 없게 지정합니다.<br>
+                        원하는 칸을 선택하세요.
                     </div>
                 </div>
 
